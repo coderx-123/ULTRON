@@ -1,0 +1,483 @@
+.ultron-app {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background: #05070d;
+  color: #f4f4f5;
+}
+
+/* Fixed background: stays locked in place while you scroll */
+.ultron-bg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ultron-foreground {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  padding-bottom: 180px;
+}
+
+.ultron-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 28px;
+}
+
+.ultron-now-playing {
+  font-size: 0.85rem;
+  color: #93c5fd;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(147, 197, 253, 0.25);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+/* Chat log */
+.ultron-chat-log {
+  width: 100%;
+  max-width: 1100px;
+  margin: 28px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* Extra left padding clears the bottom-left OptionWheel */
+  padding: 0 36px 0 260px;
+  box-sizing: border-box;
+}
+.ultron-msg {
+  max-width: 68%;
+  padding: 14px 18px;
+  border-radius: 18px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  text-align: left;
+  background: #000000;
+  color: #f4f4f5;
+}
+
+.ultron-msg--user {
+  align-self: flex-end;
+  background: #000000;
+  border: 1px solid rgba(96, 165, 250, 0.55);
+}
+
+
+.ultron-msg--ultron {
+  align-self: flex-start;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Stacked Folder Animation for Previous Chats */
+.ultron-folder-stage {
+  position: relative;
+  max-width: 680px;
+  height: 420px;
+  margin: 40px auto 0;
+}
+
+.ultron-folder-card {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  width: 340px;
+  height: 220px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 24, 34, 0.95);
+  color: #f4f4f5;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transform: translate(
+      calc(-50% + var(--i) * 42px),
+      calc(var(--i) * -22px)
+    )
+    rotate(calc(var(--i) * 1.5deg));
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.ultron-folder-card:hover {
+  transform: translate(
+      calc(-50% + var(--i) * 42px),
+      calc(var(--i) * -22px - 18px)
+    )
+    rotate(0deg);
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.75);
+}
+
+.ultron-folder-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.ultron-folder-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  color: #a1a1aa;
+  font-size: 0.88rem;
+}
+
+/* Activity panel */
+.ultron-activity-panel {
+  max-width: 680px;
+  margin: 32px auto 0;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(20, 20, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ultron-activity-panel h3 {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+}
+
+.ultron-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.ultron-activity-row {
+  display: flex;
+  gap: 12px;
+  font-size: 0.88rem;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ultron-activity-time {
+  color: #71717a;
+  font-family: monospace;
+  flex: none;
+}
+
+/* Bottom-left OptionWheel */
+.ultron-wheel-corner {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 180px;
+  height: 900px;
+  z-index: 15;
+  background: #000000;
+  border-top-right-radius: 28px;
+  pointer-events: auto;
+}
+
+/* Floating Prompt Bar */
+.ultron-prompt-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 340px));
+  z-index: 20;
+}
+
+.ultron-prompt-bar {
+  background: rgba(26, 26, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 26px;
+  padding: 16px 18px 12px;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ultron-prompt-input {
+  width: 100%;
+  background: black;
+  border: none;
+  outline: none;
+  color: #f4f4f5;
+  font-size: 1.05rem;
+  font-family: inherit;
+}
+
+.ultron-prompt-input::placeholder {
+  color: #8e8e93;
+}
+
+.ultron-prompt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ultron-prompt-left,
+.ultron-prompt-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ultron-icon-btn,
+.ultron-send-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e4e4e7;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ultron-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ultron-model-select {
+  background: transparent;
+  border: none;
+  color: #e4e4e7;
+  font-size: 0.92rem;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+
+.ultron-model-select option {
+  background: #18181b;
+  color: #f4f4f5;
+}
+
+.ultron-tier-label {
+  color: #d4d4d8;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.ultron-mic-btn {
+  background: transparent;
+  border: none;
+  color: #d4d4d8;
+  font-size: 1rem;
+  cursor: pointer;
+}
+/* Full black screen overlay when clicking "chats" */
+.ultron-chats-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #000000;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 32px;
+}
+
+.ultron-chats-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  z-index: 2;
+}
+
+.ultron-chats-topbar .ultron-tabs-bar {
+  margin: 0;
+  padding: 0;
+  max-width: calc(100% - 160px);
+}
+
+.ultron-overlay-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ultron-overlay-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ultron-cardswap-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 460px;
+}
+
+.ultron-folder-card-body {
+  flex: 1;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #a1a1aa;
+  font-size: 0.92rem;
+  background: rgba(16, 14, 21, 0.65);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ultron-folder-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 460px;
+}
+/* Center ULTRON title that scrolls with the chat */
+.ultron-center-title {
+  margin: 18vh 0 40px;
+  text-align: center;
+  font-family: 'Playwrite FR Trad Guides', cursive;
+  font-size: clamp(2.8rem, 7vw, 5.5rem);
+  font-weight: 200;
+  letter-spacing: 0.04em; /* tightened since cursive fonts look better closer together */
+  color: rgba(223, 222, 222, 0.856);
+  pointer-events: none;
+  user-select: none;
+}
+.ultron-rotate-pill {
+  font-size: 2.0rem;
+  color: #ffffff !important; /* Change text color here (e.g., #ffffff, #000000, #fef08a) */
+  font-weight: 800;
+  border-radius: 15px;
+  padding: 4px 18px;
+}
+.attach-menu {
+  position: absolute;
+  bottom: 46px;
+  left: 0;
+  min-width: 145px;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  z-index: 50;
+}
+
+.attach-menu button {
+  background: transparent;
+  border: none;
+  color: #f4f4f5;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attach-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+/* Attachment popup menu */
+.attach-menu {
+  position: absolute;
+  bottom: 46px;
+  left: 0;
+  min-width: 150px;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  z-index: 999;
+}
+
+.attach-menu button {
+  background: transparent;
+  border: none;
+  color: #f4f4f5;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attach-menu button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Preview chip above prompt input */
+.attach-preview-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px 0;
+  flex-wrap: wrap;
+}
+
+.attach-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 4px 10px;
+  color: #e4e4e7;
+  font-size: 12px;
+}
+
+.attach-preview-chip img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.attach-preview-chip button {
+  background: none;
+  border: none;
+  color: #a1a1aa;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.attach-preview-chip button:hover {
+  color: #fff;
+}

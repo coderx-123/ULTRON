@@ -1,0 +1,139 @@
+.rb-folder {
+  position: relative;
+  width: 224px;
+  height: 176px;
+  cursor: pointer;
+  user-select: none;
+  perspective: 900px;
+}
+
+.rb-folder-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--folder-color), #1d4ed8);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.rb-folder-tab {
+  position: absolute;
+  top: -22px;
+  right: 14px;
+  height: 24px;
+  padding: 0 14px;
+  border-radius: 10px 10px 0 0;
+  background: var(--folder-color);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  letter-spacing: 0.04em;
+}
+
+.rb-folder-papers {
+  position: absolute;
+  inset: 10px;
+  z-index: 2;
+}
+
+.rb-folder-paper {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 150px;
+  height: 130px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--paper-color);
+  color: #f4f4f5;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  transform: translateX(-50%) translateY(0) rotate(calc((var(--i) - 1) * 2deg));
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+.rb-folder--open .rb-folder-paper {
+  transform:
+    translateX(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * 145px))
+    translateY(-95px)
+    rotate(calc((var(--i) - (var(--n) - 1) / 2) * 4deg));
+}
+
+.rb-folder--open .rb-folder-paper:hover {
+  transform:
+    translateX(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * 145px))
+    translateY(-112px)
+    scale(1.06);
+  z-index: 10;
+  border-color: rgba(96, 165, 250, 0.7);
+}
+
+.rb-folder-paper-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.rb-folder-paper-desc {
+  font-size: 0.75rem;
+  color: #a1a1aa;
+  line-height: 1.35;
+}
+
+.rb-folder-front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 128px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(61, 139, 255, 0.55), rgba(37, 99, 235, 0.75));
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  z-index: 3;
+  transform-origin: bottom center;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rb-folder--open .rb-folder-front {
+  transform: rotateX(-52deg);
+}
+.rb-folder-paper-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff;
+  padding-right: 22px;
+}
+
+.rb-folder-paper-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.55);
+  color: #d4d4d8;
+  font-size: 0.85rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.rb-folder-paper-close:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}

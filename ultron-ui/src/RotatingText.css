@@ -1,0 +1,109 @@
+/* Creative ULTRON + Rotating violet card header (scrolls with messages) */
+.ultron-hero-header {
+  margin: 18vh 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ultron-hero-word {
+  font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.ultron-rotate-pill {
+  font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+  font-weight:400;
+  color: #ffffff !important;
+  border-radius: 14px;
+  padding: 4px 18px;
+}
+
+.ultron-rotate-split {
+  overflow: hidden;
+  padding-bottom: 4px;
+}
+
+/* Remove the right-side transparent bar / vertical edge strip */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background: #000000;
+  overflow-x: hidden;
+  scrollbar-width: none; /* Firefox */
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none; /* Chrome / Edge */
+}
+
+.ultron-bg,
+.ultron-bg > * {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: #000000;
+}
+.text-rotate {
+  display: flex;
+  flex-wrap: wrap;
+  white-space: pre-wrap;
+  position: relative;
+}
+
+.text-rotate-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-rotate-word {
+  display: inline-flex;
+}
+
+.text-rotate-lines {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.text-rotate-element {
+  display: inline-block;
+}
+
+.text-rotate-space {
+  white-space: pre;
+}
+
+.text-rotate-highlight {
+  box-sizing: content-box;
+  flex-wrap: nowrap;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0.1em 0.28em;
+  border-radius: 0.16em;
+}
+
+.text-rotate-highlight-content {
+  display: flex;
+  flex-shrink: 0;
+  white-space: pre;
+}

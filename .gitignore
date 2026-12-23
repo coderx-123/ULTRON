@@ -1,0 +1,10 @@
+﻿.venv/
+dist/
+build/
+*.spec
+ultron-ui/dist/
+ultron-ui/release/
+ultron-ui/node_modules/
+*.log
+_tmp_in_*
+edited_*

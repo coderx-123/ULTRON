@@ -1,0 +1,195 @@
+.ultron-entry-scroll {
+  width: 100vw;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  scroll-snap-type: y proximity;
+  background: #050507;
+}
+
+.ultron-landing {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: start;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(30, 131, 190, 0.18), transparent 55%),
+    #050507;
+  color: #ffffff;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.ultron-landing-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.ultron-landing-kicker {
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #38bdf8;
+}
+
+.ultron-cipher-title {
+  margin: 0;
+  font-size: clamp(4rem, 12vw, 8.5rem);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #f8fafc;
+  text-shadow: 0 0 40px rgba(30, 131, 190, 0.45);
+}
+
+.ultron-landing-sub {
+  margin: 18px 0 38px;
+  font-size: 16px;
+  color: #a1a1aa;
+  letter-spacing: 0.4px;
+}
+
+.ultron-landing-cta {
+  display: flex;
+  justify-content: center;
+}.landing-hero {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #0d141c 0%, #050507 70%, #000000 100%);
+  overflow: hidden;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+
+.landing-glow {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(205, 184, 130, 0.14) 0%,
+    rgba(30, 131, 190, 0.08) 40%,
+    transparent 70%
+  );
+  filter: blur(45px);
+  pointer-events: none;
+  animation: pulseGlow 6s ease-in-out infinite;
+}
+
+.landing-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 900px;
+  width: 100%;
+}
+
+.landing-eyebrow {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  color: #38bdf8;
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  transform: translateY(12px);
+  animation: fadeUp 0.7s ease-out 0.1s forwards;
+}
+
+.landing-logo-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  transform: scale(0.92);
+  animation:
+    logoReveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards,
+    logoFloat 5.5s ease-in-out 1.15s infinite;
+}
+
+.landing-logo {
+  width: min(680px, 90vw);
+  height: auto;
+  display: block;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 28px rgba(205, 184, 130, 0.22));
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.landing-logo:hover {
+  transform: scale(1.025);
+  filter: drop-shadow(0 0 42px rgba(205, 184, 130, 0.4));
+}
+
+.landing-subtitle {
+  font-size: 1.05rem;
+  color: #9ca3af;
+  letter-spacing: 0.04em;
+  margin-bottom: 2.25rem;
+  opacity: 0;
+  transform: translateY(12px);
+  animation: fadeUp 0.7s ease-out 0.55s forwards;
+}
+
+.landing-cta {
+  opacity: 0;
+  transform: translateY(12px);
+  animation: fadeUp 0.7s ease-out 0.75s forwards;
+}
+
+@keyframes fadeUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes logoReveal {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes logoFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.ultron-login-section {
+  width: 100%;
+  min-height: 100vh;
+  scroll-snap-align: start;
+}
