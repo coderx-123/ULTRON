@@ -1,4 +1,4 @@
-Set-Content -Path "README.md" -Encoding utf8 -Value @'
+
 # ULTRON
 
 A standalone Windows desktop AI assistant built with **React**, **Electron**, and a bundled **Python/Flask** backend (`PyMuPDF` + `Ollama`), packaged for zero-command startup.
