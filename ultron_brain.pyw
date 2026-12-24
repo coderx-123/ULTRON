@@ -16,7 +16,7 @@ import ollama
 import psutil
 import pyautogui
 from docx import Document
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, Response, request, jsonify, send_file
 from flask_cors import CORS
 
 # ==========================================
@@ -32,6 +32,57 @@ DEFAULT_CHAT_MODEL = os.getenv("ULTRON_CHAT_MODEL", "qwen3:latest")
 DEFAULT_CODER_MODEL = os.getenv("ULTRON_CODER_MODEL", "qwen2.5-coder:7b")
 DEFAULT_VISION_MODEL = os.getenv("ULTRON_VISION_MODEL", "llama3.2-vision")
 PDF_EDIT_MODEL = os.getenv("ULTRON_PDF_MODEL", DEFAULT_CHAT_MODEL)
+
+RECOMMENDED_MODELS = [
+    {
+        "id": "llama3.2:3b",
+        "name": "Llama 3.2 3B (Fast & Light)",
+        "source": "ollama",
+        "min_ram_gb": 4,
+        "size": "~2.0 GB",
+        "desc": "Best for laptops with 4–8 GB RAM.",
+    },
+    {
+        "id": "phi4-mini",
+        "name": "Phi-4 Mini (Compact Reasoning)",
+        "source": "ollama",
+        "min_ram_gb": 4,
+        "size": "~2.5 GB",
+        "desc": "Strong reasoning in a small footprint.",
+    },
+    {
+        "id": "qwen2.5-coder:7b",
+        "name": "Qwen 2.5 Coder 7B",
+        "source": "ollama",
+        "min_ram_gb": 8,
+        "size": "~4.7 GB",
+        "desc": "Best local coding & debugging model for 8–16 GB RAM.",
+    },
+    {
+        "id": "llama3.1:8b",
+        "name": "Llama 3.1 8B (All-Rounder)",
+        "source": "ollama",
+        "min_ram_gb": 8,
+        "size": "~4.9 GB",
+        "desc": "Reliable general chat and tool calling.",
+    },
+    {
+        "id": "hf.co/bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M",
+        "name": "Hugging Face: Llama 3.2 3B (GGUF)",
+        "source": "huggingface",
+        "min_ram_gb": 4,
+        "size": "~2.0 GB",
+        "desc": "Direct GGUF pull from Hugging Face Hub via Ollama.",
+    },
+    {
+        "id": "hf.co/bartowski/Qwen2.5-7B-Instruct-GGUF:Q4_K_M",
+        "name": "Hugging Face: Qwen 2.5 7B (GGUF)",
+        "source": "huggingface",
+        "min_ram_gb": 8,
+        "size": "~4.7 GB",
+        "desc": "Direct GGUF pull from Hugging Face Hub via Ollama.",
+    },
+]
 
 
 def log_activity(entry: str):
@@ -661,6 +712,84 @@ CORS(
     methods=["GET", "POST", "OPTIONS"],
 )
 
+
+@app.route("/api/models/status", methods=["GET"])
+def models_status():
+    ram_gb = round(psutil.virtual_memory().total / (1024 ** 3), 1)
+    ollama_running = False
+    installed = []
+
+    try:
+        models_info = ollama.list()
+        ollama_running = True
+        raw_models = (
+            models_info.get("models", [])
+            if isinstance(models_info, dict)
+            else getattr(models_info, "models", [])
+        )
+        for m in raw_models:
+            name = (
+                m.get("name") or m.get("model")
+                if isinstance(m, dict)
+                else getattr(m, "model", "")
+            )
+            size_bytes = m.get("size", 0) if isinstance(m, dict) else getattr(m, "size", 0)
+            details = m.get("details", {}) if isinstance(m, dict) else getattr(m, "details", {})
+            family = (
+                details.get("family", "")
+                if isinstance(details, dict)
+                else getattr(details, "family", "")
+            )
+            if name:
+                installed.append({
+                    "name": name,
+                    "size_gb": round((size_bytes or 0) / (1024 ** 3), 2),
+                    "family": family or "",
+                })
+    except Exception as e:
+        log_activity(f"Ollama status check failed: {e}")
+        ollama_running = False
+
+    recommended = [m for m in RECOMMENDED_MODELS if m["min_ram_gb"] <= max(ram_gb, 4)]
+
+    return jsonify({
+        "ram_gb": ram_gb,
+        "ollama_running": ollama_running,
+        "installed": installed,
+        "recommended": recommended,
+        "needs_install": len(installed) == 0,
+    })
+
+
+@app.route("/api/models/pull", methods=["POST"])
+def pull_model():
+    data = request.get_json() or {}
+    model_name = (data.get("model") or "").strip()
+    if not model_name:
+        return jsonify({"error": "Model name is required"}), 400
+
+    log_activity(f"Pulling model: {model_name}")
+
+    def generate():
+        try:
+            for chunk in ollama.pull(model_name, stream=True):
+                payload = (
+                    chunk
+                    if isinstance(chunk, dict)
+                    else {
+                        "status": getattr(chunk, "status", "Downloading..."),
+                        "completed": getattr(chunk, "completed", None),
+                        "total": getattr(chunk, "total", None),
+                    }
+                )
+                yield f"data: {json.dumps(payload)}\n\n"
+        except Exception as e:
+            log_activity(f"Model pull failed ({model_name}): {e}")
+            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+
+    return Response(generate(), mimetype="text/event-stream")
+
+
 @app.route("/chat", methods=["POST"])
 def chat():
     data = request.get_json() or {}
@@ -838,8 +967,5 @@ def edit_pdf():
 
 
 if __name__ == "__main__":
-    host = os.getenv("ULTRON_HOST", "127.0.0.1")
-    port = int(os.getenv("ULTRON_PORT", "5000"))
-    log_activity(f"Ultron Flask API server started on http://{host}:{port}")
-    print(f"Ultron API running on http://{host}:{port}")
-    app.run(host=host, port=port, debug=False)
+    app.run(host="127.0.0.1", port=5000, debug=False)
+    

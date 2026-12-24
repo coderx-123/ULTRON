@@ -1,12 +1,15 @@
 import RotatingText from './RotatingText';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import LineSpiral from './LineSpiral';
 import OptionWheel from './OptionWheel';
 import LatticeLoader from './LatticeLoader';
 import Folder from './Folder';
-import LoginPage from './LoginPage';
 import './App.css';
 import LandingPage from './LandingPage';
+import { checkLocalModels, installModel } from './services/modelFinder';
+import { loadChats, saveChats } from './services/chatStore';
+import { sendAIMessage } from './services/aiClient';
+import { extractPdfText, annotatePdf } from './services/pdfTools';
 
 const MAIN_MENU = ['chats', 'new chat', 'activity', 'Reset'];
 
@@ -24,6 +27,7 @@ export default function App() {
 
   const [view, setView] = useState('chat'); // 'chat' | 'chats' | 'activity'
   const [chats, setChats] = useState(() => [createNewChat(1)]);
+  const [chatsLoaded, setChatsLoaded] = useState(false);
   const [activeChatId, setActiveChatId] = useState(() => chats[0]?.id);
   const [prompt, setPrompt] = useState('');
   const [model, setModel] = useState('qwen3:latest');
@@ -31,6 +35,20 @@ export default function App() {
   const [activityLog, setActivityLog] = useState([
     { time: new Date().toLocaleTimeString(), text: 'Ultron UI initialized.' }
   ]);
+
+  // Settings / Gemini API Key state (Feature 3)
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [geminiApiKey, setGeminiApiKey] = useState(() => localStorage.getItem('ultron_gemini_key') || '');
+  const [aiMode, setAiMode] = useState(() => localStorage.getItem('ultron_ai_mode') || 'auto'); // 'auto' | 'local' | 'gemini'
+
+  // Model Finder & Installer state
+  const [installedModels, setInstalledModels] = useState([]);
+  const [recommendedModels, setRecommendedModels] = useState([]);
+  const [systemRam, setSystemRam] = useState(null);
+  const [ollamaRunning, setOllamaRunning] = useState(true);
+  const [showModelModal, setShowModelModal] = useState(false);
+  const [installingModel, setInstallingModel] = useState(null); // { id, status, percent }
+  const [modelError, setModelError] = useState('');
 
   // Attachment menu state & refs (Camera, Photos, PDF)
   const [showAttachMenu, setShowAttachMenu] = useState(false);
@@ -48,6 +66,96 @@ export default function App() {
       { time: new Date().toLocaleTimeString(), text },
       ...prev.slice(0, 49)
     ]);
+  };
+
+  // Feature 1: Load persisted chat history on startup
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const stored = await loadChats();
+        if (mounted && Array.isArray(stored) && stored.length > 0) {
+          setChats(stored);
+          setActiveChatId(stored[0].id);
+          logActivity(`Loaded ${stored.length} saved chat(s) from local storage.`);
+        }
+      } catch (err) {
+        logActivity(`Could not load chat history: ${err.message}`);
+      } finally {
+        if (mounted) setChatsLoaded(true);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Feature 1: Persist chat history whenever chats change
+  useEffect(() => {
+    if (!chatsLoaded) return;
+    saveChats(chats).catch(() => {});
+  }, [chats, chatsLoaded]);
+
+  // Save Gemini API key & routing mode
+  const handleSaveSettings = (e) => {
+    e.preventDefault();
+    localStorage.setItem('ultron_gemini_key', geminiApiKey.trim());
+    localStorage.setItem('ultron_ai_mode', aiMode);
+    setShowSettingsModal(false);
+    logActivity(`AI settings saved (mode: ${aiMode}).`);
+  };
+
+  // Scan local models whenever the user logs in
+  const refreshModels = async (autoOpenIfEmpty = false) => {
+    setModelError('');
+    const data = await checkLocalModels();
+    setSystemRam(data.ram_gb);
+    setOllamaRunning(data.ollama_running);
+    setInstalledModels(data.installed || []);
+    setRecommendedModels(data.recommended || []);
+
+    if (data.installed && data.installed.length > 0) {
+      setModel((prev) =>
+        data.installed.some((m) => m.name === prev) ? prev : data.installed[0].name
+      );
+      logActivity(`Detected ${data.installed.length} local model(s).`);
+    } else if (autoOpenIfEmpty && aiMode !== 'gemini') {
+      setShowModelModal(true);
+      logActivity('No local models found — opened Model Finder.');
+    }
+  };
+
+  useEffect(() => {
+    if (token) {
+      refreshModels(true);
+    }
+  }, [token]);
+
+  const handleInstallModel = async (modelId) => {
+    if (installingModel) return;
+    setModelError('');
+    setInstallingModel({ id: modelId, status: 'Starting download...', percent: 0 });
+    logActivity(`Installing model: ${modelId}`);
+
+    try {
+      await installModel(modelId, ({ status, percent }) => {
+        setInstallingModel({
+          id: modelId,
+          status,
+          percent: percent ?? null
+        });
+      });
+      logActivity(`Installed ${modelId} successfully.`);
+      setInstallingModel(null);
+      await refreshModels(false);
+      setModel(modelId);
+      setShowModelModal(false);
+    } catch (err) {
+      const msg = err.message || 'Model install failed.';
+      setModelError(msg);
+      logActivity(`Install failed (${modelId}): ${msg}`);
+      setInstallingModel(null);
+    }
   };
 
   const handleLogout = async () => {
@@ -147,7 +255,7 @@ export default function App() {
                 ...c.messages,
                 {
                   role: 'ultron',
-                  text: `Attached "${file.name}". What changes would you like me to make to this PDF?`
+                  text: `Attached "${file.name}". Ask a question about it or describe what text/note to add.`
                 }
               ]
             }
@@ -167,7 +275,7 @@ export default function App() {
     setShowAttachMenu(false);
     setLoading(true);
 
-    // 1. PDF EDIT FLOW
+    // 1. PDF FLOW (Feature 2: On-device fallback + Desktop Flask edit)
     if (selectedPdf) {
       const pdfFile = selectedPdf;
       setSelectedPdf(null);
@@ -184,62 +292,99 @@ export default function App() {
         })
       );
 
-      logActivity(`Editing PDF "${pdfFile.name}" using ${model}`);
+      logActivity(`Processing PDF "${pdfFile.name}"`);
 
       try {
-        const formData = new FormData();
-        formData.append('file', pdfFile);
-        formData.append('instructions', text);
-        formData.append('model', model);
+        // Try desktop Flask /edit-pdf first when not forced to Gemini mode
+        if (aiMode !== 'gemini') {
+          const formData = new FormData();
+          formData.append('file', pdfFile);
+          formData.append('instructions', text);
+          formData.append('model', model);
 
-        const res = await fetch('http://localhost:5000/edit-pdf', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`
-          },
-          body: formData
-        });
+          const res = await fetch('http://localhost:5000/edit-pdf', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData
+          });
 
-        if (res.status === 401) {
-          handleLogout();
-          return;
+          if (res.status === 401) {
+            handleLogout();
+            return;
+          }
+
+          if (res.ok) {
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `edited_${pdfFile.name}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+
+            const successMsg = `Done! I edited "${pdfFile.name}" and started downloading "edited_${pdfFile.name}".`;
+            setChats((prev) =>
+              prev.map((c) =>
+                c.id === activeChat.id
+                  ? { ...c, messages: [...c.messages, { role: 'ultron', text: successMsg }] }
+                  : c
+              )
+            );
+            logActivity(successMsg);
+            return;
+          }
         }
+      } catch {
+        // Backend unreachable (Android standalone) — fall through to on-device PDF tools
+      }
 
-        if (!res.ok) {
-          const errData = await res.json();
-          const errMsg = errData.error || 'Could not edit PDF.';
+      // On-device PDF extraction & Q&A / annotation
+      try {
+        const lower = text.toLowerCase();
+        if (lower.startsWith('annotate:') || lower.startsWith('add note:')) {
+          const noteText = text.replace(/^(annotate:|add note:)/i, '').trim();
+          const editedBytes = await annotatePdf(pdfFile, noteText);
+          const blob = new Blob([editedBytes], { type: 'application/pdf' });
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `annotated_${pdfFile.name}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+
+          const msg = `Added on-device note to "${pdfFile.name}" and saved as "annotated_${pdfFile.name}".`;
           setChats((prev) =>
             prev.map((c) =>
               c.id === activeChat.id
-                ? { ...c, messages: [...c.messages, { role: 'ultron', text: errMsg }] }
+                ? { ...c, messages: [...c.messages, { role: 'ultron', text: msg }] }
                 : c
             )
           );
-          logActivity(`PDF edit failed: ${errMsg}`);
-          return;
+          logActivity(msg);
+        } else {
+          const extracted = await extractPdfText(pdfFile);
+          const aiReply = await sendAIMessage({
+            prompt: `Document "${pdfFile.name}":\n${extracted.slice(0, 12000)}\n\nUser request: ${text}`,
+            model,
+            token,
+            apiKey: geminiApiKey,
+            mode: aiMode
+          });
+          setChats((prev) =>
+            prev.map((c) =>
+              c.id === activeChat.id
+                ? { ...c, messages: [...c.messages, { role: 'ultron', text: aiReply.text }] }
+                : c
+            )
+          );
+          logActivity(`On-device PDF Q&A answered (${aiReply.provider}).`);
         }
-
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `edited_${pdfFile.name}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-
-        const successMsg = `Done! I edited "${pdfFile.name}" and started downloading "edited_${pdfFile.name}".`;
-        setChats((prev) =>
-          prev.map((c) =>
-            c.id === activeChat.id
-              ? { ...c, messages: [...c.messages, { role: 'ultron', text: successMsg }] }
-              : c
-          )
-        );
-        logActivity(successMsg);
       } catch (err) {
-        const msg = `Cannot reach Ultron backend at localhost:5000 (${err.message}).`;
+        const msg = `PDF error: ${err.message}`;
         setChats((prev) =>
           prev.map((c) =>
             c.id === activeChat.id
@@ -254,13 +399,13 @@ export default function App() {
       return;
     }
 
-    // 2. NORMAL CHAT & VISION FLOW
+    // 2. NORMAL CHAT & VISION FLOW (Feature 3: aiClient router)
     const imgToSend = selectedImage;
     setSelectedImage(null);
     logActivity(
       imgToSend
         ? `Image + prompt sent: "${(text || 'Describe this image').slice(0, 40)}"`
-        : `Prompt sent to ${model}: "${text.slice(0, 40)}"`
+        : `Prompt sent (${aiMode}): "${text.slice(0, 40)}"`
     );
 
     const displayText = imgToSend
@@ -280,39 +425,25 @@ export default function App() {
     );
 
     try {
-      const res = await fetch('http://localhost:5000/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          model,
-          prompt: text || 'Describe this image in detail.',
-          image: imgToSend ? imgToSend.dataUrl : undefined
-        })
+      const result = await sendAIMessage({
+        prompt: text || 'Describe this image in detail.',
+        image: imgToSend ? imgToSend.dataUrl : undefined,
+        model,
+        token,
+        apiKey: geminiApiKey,
+        mode: aiMode
       });
-
-      if (res.status === 401) {
-        handleLogout();
-        return;
-      }
-
-      const data = await res.json();
-      const reply =
-        data.response ||
-        (data.error ? `Backend error: ${data.error}` : 'Empty response from Ultron backend.');
 
       setChats((prev) =>
         prev.map((c) =>
           c.id === activeChat.id
-            ? { ...c, messages: [...c.messages, { role: 'ultron', text: reply }] }
+            ? { ...c, messages: [...c.messages, { role: 'ultron', text: result.text }] }
             : c
         )
       );
-      logActivity(data.error ? `Error: ${data.error}` : `Ultron replied (${data.model || model}).`);
+      logActivity(`Ultron replied via ${result.provider || model}.`);
     } catch (err) {
-      const msg = `Cannot reach Ultron backend at localhost:5000 (${err.message}). Make sure python ultron_brain.pyw is running.`;
+      const msg = err.message || 'Could not get a response. Check Ollama or add a Gemini API key in Settings.';
       setChats((prev) =>
         prev.map((c) =>
           c.id === activeChat.id
@@ -320,7 +451,7 @@ export default function App() {
             : c
         )
       );
-      logActivity(msg);
+      logActivity(`Chat error: ${msg}`);
     } finally {
       setLoading(false);
     }
@@ -364,7 +495,7 @@ export default function App() {
         />
       </div>
 
-      {/* Top-right user badge & logout */}
+      {/* Top-right user badge, Settings, Models & logout */}
       <div
         style={{
           position: 'fixed',
@@ -376,6 +507,39 @@ export default function App() {
           gap: '10px'
         }}
       >
+        <button
+          type="button"
+          onClick={() => setShowSettingsModal(true)}
+          style={{
+            padding: '6px 12px',
+            borderRadius: '8px',
+            border: '1px solid #3f3f46',
+            background: '#09090b',
+            color: '#e4e4e7',
+            fontSize: '12px',
+            cursor: 'pointer'
+          }}
+        >
+          Settings
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            refreshModels(false);
+            setShowModelModal(true);
+          }}
+          style={{
+            padding: '6px 12px',
+            borderRadius: '8px',
+            border: '1px solid #2f6bff',
+            background: '#0b1224',
+            color: '#93c5fd',
+            fontSize: '12px',
+            cursor: 'pointer'
+          }}
+        >
+          Models ({installedModels.length})
+        </button>
         <span style={{ color: '#a1a1aa', fontSize: '13px' }}>{username}</span>
         <button
           type="button"
@@ -393,6 +557,319 @@ export default function App() {
           Logout
         </button>
       </div>
+
+      {/* SETTINGS MODAL (Feature 3: Gemini API Key & AI Router Mode) */}
+      {showSettingsModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100,
+            background: 'rgba(0, 0, 0, 0.72)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <form
+            onSubmit={handleSaveSettings}
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              background: '#0f1117',
+              border: '1px solid #27272a',
+              borderRadius: '16px',
+              padding: '22px',
+              color: '#f4f4f5',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '18px' }}>AI Settings</h3>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#a1a1aa',
+                  fontSize: '20px',
+                  cursor: 'pointer'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ marginTop: '16px' }}>
+              <label style={{ display: 'block', fontSize: '13px', color: '#a1a1aa', marginBottom: '6px' }}>
+                AI Provider Mode
+              </label>
+              <select
+                value={aiMode}
+                onChange={(e) => setAiMode(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  border: '1px solid #3f3f46',
+                  background: '#18181b',
+                  color: '#fff'
+                }}
+              >
+                <option value="auto">Auto (Local Ollama on PC, Gemini on Android)</option>
+                <option value="local">Local Ollama Only (localhost:5000)</option>
+                <option value="gemini">Gemini API Only</option>
+              </select>
+            </div>
+
+            <div style={{ marginTop: '14px' }}>
+              <label style={{ display: 'block', fontSize: '13px', color: '#a1a1aa', marginBottom: '6px' }}>
+                Gemini API Key (stored locally on this device)
+              </label>
+              <input
+                type="password"
+                placeholder="AIza..."
+                value={geminiApiKey}
+                onChange={(e) => setGeminiApiKey(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  border: '1px solid #3f3f46',
+                  background: '#18181b',
+                  color: '#fff',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #3f3f46',
+                  background: 'transparent',
+                  color: '#e4e4e7',
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#2f6bff',
+                  color: '#fff',
+                  cursor: 'pointer'
+                }}
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODEL FINDER / INSTALLER MODAL */}
+      {showModelModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100,
+            background: 'rgba(0, 0, 0, 0.72)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '560px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              background: '#0f1117',
+              border: '1px solid #27272a',
+              borderRadius: '16px',
+              padding: '22px',
+              color: '#f4f4f5',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '18px' }}>Local Model Finder</h3>
+              <button
+                type="button"
+                onClick={() => setShowModelModal(false)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#a1a1aa',
+                  fontSize: '20px',
+                  cursor: 'pointer'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <p style={{ color: '#a1a1aa', fontSize: '13px', margin: '8px 0 16px' }}>
+              {systemRam ? `Detected RAM: ${systemRam} GB • ` : ''}
+              {ollamaRunning
+                ? `${installedModels.length} local model(s) installed`
+                : 'Ollama not detected running locally — showing recommended Ollama & Hugging Face models'}
+            </p>
+
+            {modelError && (
+              <div
+                style={{
+                  background: '#2b1215',
+                  border: '1px solid #7f1d1d',
+                  color: '#fca5a5',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  marginBottom: '14px'
+                }}
+              >
+                {modelError}
+              </div>
+            )}
+
+            {installingModel && (
+              <div
+                style={{
+                  background: '#111827',
+                  border: '1px solid #2f6bff',
+                  borderRadius: '10px',
+                  padding: '12px',
+                  marginBottom: '14px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span>Installing {installingModel.id}</span>
+                  <span>{installingModel.percent !== null ? `${installingModel.percent}%` : '...'}</span>
+                </div>
+                <div style={{ color: '#93c5fd', fontSize: '12px', marginTop: '4px' }}>
+                  {installingModel.status}
+                </div>
+                <div
+                  style={{
+                    height: '6px',
+                    background: '#1f2937',
+                    borderRadius: '999px',
+                    overflow: 'hidden',
+                    marginTop: '8px'
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${installingModel.percent ?? 30}%`,
+                      background: '#2f6bff',
+                      transition: 'width 0.25s ease'
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {recommendedModels.map((m) => {
+                const alreadyInstalled = installedModels.some((im) => im.name === m.id);
+                return (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px',
+                      borderRadius: '10px',
+                      background: '#18181b',
+                      border: '1px solid #27272a'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: 600 }}>
+                        {m.name}{' '}
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            padding: '2px 6px',
+                            borderRadius: '999px',
+                            marginLeft: '6px',
+                            background: m.source === 'huggingface' ? '#3b2f0b' : '#0f2544',
+                            color: m.source === 'huggingface' ? '#fcd34d' : '#93c5fd'
+                          }}
+                        >
+                          {m.source === 'huggingface' ? 'Hugging Face' : 'Ollama'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#a1a1aa', marginTop: '3px' }}>
+                        {m.size} • {m.desc}
+                      </div>
+                    </div>
+
+                    {alreadyInstalled ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModel(m.id);
+                          setShowModelModal(false);
+                        }}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid #16a34a',
+                          background: '#052e16',
+                          color: '#86efac',
+                          fontSize: '12px',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        Use
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!!installingModel}
+                        onClick={() => handleInstallModel(m.id)}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: installingModel ? '#3f3f46' : '#2f6bff',
+                          color: '#fff',
+                          fontSize: '12px',
+                          cursor: installingModel ? 'not-allowed' : 'pointer',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        Install
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Scrollable Foreground */}
       <div className="ultron-foreground">
@@ -578,7 +1055,7 @@ export default function App() {
             className="ultron-prompt-input"
             placeholder={
               selectedPdf
-                ? 'Describe the changes to make to this PDF...'
+                ? 'Ask about this PDF, or type "annotate: your note"...'
                 : 'Ask anything'
             }
             value={prompt}
@@ -657,7 +1134,15 @@ export default function App() {
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
               >
-                <option value="qwen3:latest">qwen3:latest</option>
+                {installedModels.length > 0 ? (
+                  installedModels.map((m) => (
+                    <option key={m.name} value={m.name}>
+                      {m.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="qwen3:latest">qwen3:latest</option>
+                )}
               </select>
               <span className="ultron-tier-label">High</span>
             </div>
